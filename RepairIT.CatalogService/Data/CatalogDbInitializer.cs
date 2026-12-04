@@ -6,7 +6,7 @@ namespace RepairIT.CatalogService.Data;
 
 public static class CatalogDbInitializer
 {
-    public static void Initialiser(CatalogContext context, ILogger logger)
+    public static void Initialiser(CatalogContext context, ILogger logger, bool chargerJeuDeDonnees = true)
     {
         if (context.Database.IsRelational())
             context.Database.Migrate();
@@ -14,7 +14,7 @@ public static class CatalogDbInitializer
             context.Database.EnsureCreated();
 
         logger.LogInformation("Base de données du catalogue prête");
-        if (context.Ordinateurs.Any())
+        if (!chargerJeuDeDonnees ||context.Ordinateurs.Any())
             return;
         context.Ordinateurs.AddRange(CreerJeuDeDonnees());
         context.SaveChanges();

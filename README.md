@@ -173,8 +173,9 @@ erDiagram
 |---|---|---|
 | Modèles partagés | `RepairIT.Shared` (sans dépendance à EF Core) | Le front et les API utilisent les mêmes classes ; les règles de validation (`[Required]`, `[Range]`…) sont écrites une seule fois |
 | Injection de dépendances | Interface + implémentation (`IOrdinateurService`), `AddScoped` | Le contrôleur ne dépend que du contrat, ce qui permet de le tester avec un mock |
-| Configuration | Chaînes de connexion, URL de la Gateway et origine CORS dans `appsettings.json` | Rien n'est écrit en dur dans le code |
+| Configuration | Chaînes de connexion, URL de la Gateway, origine CORS et section `BaseDeDonnees` (`ChargerJeuDeDonnees`, `NombreMaxTentatives`) dans `appsettings.json`, lue avec `GetSection().Get<T>()` | Rien n'est écrit en dur ; une chaîne de connexion absente arrête l'API avec un message clair |
 | Logging | `ILogger<T>` injecté dans les services et contrôleurs | Trace des créations, modifications, suppressions et des erreurs 404/409 |
+| Résilience | `EnableRetryOnFailure(NombreMaxTentatives)` | L'API réessaie si PostgreSQL n'est pas encore prêt au démarrage |
 | Base de données | EF Core + PostgreSQL 17 sous Docker (port 5432), une base par microservice | SQLite en V1, remplacé en V2 comme demandé ; Docker évite d'installer PostgreSQL sur chaque poste |
 | Prix | `decimal` en C#, `numeric(10,2)` en base | Montant exact au centime, sans erreur d'arrondi |
 | Initialisation de la base | `Migrate()` sur PostgreSQL, `EnsureCreated()` sur la base InMemory des tests | Le même initialiseur est testé sans dépendre de SQLite ni d'un serveur PostgreSQL |
