@@ -1,0 +1,167 @@
+@page "/clients"
+@inject IClientApiService ClientApi
+
+<PageTitle>Clients</PageTitle>
+
+<h1>Clients</h1>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @(messageErreur ? "alert-danger" : "alert-success")">@message</div>
+}
+
+@if (formulaire == null)
+{
+    <div class="mb-3">
+        <button class="btn btn-primary" @onclick="OuvrirAjout">Ajouter un client</button>
+        <a class="btn btn-outline-secondary" href="@ClientApi.UrlExport" download>Exporter la liste (CSV)</a>
+    </div>
+}
+else
+{
+    <h3>@(formulaire.Id == 0 ? "Nouveau client" : $"Modifier {formulaire.Prenom} {formulaire.Nom}")</h3>
+
+    <EditForm Model="formulaire" OnValidSubmit="EnregistrerAsync" class="mb-4">
+        <DataAnnotationsValidator />
+        <div class="row g-3">
+            <div class="col-md-3">
+                <label class="form-label">Nom</label>
+                <InputText class="form-control" @bind-Value="formulaire.Nom" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Prénom</label>
+                <InputText class="form-control" @bind-Value="formulaire.Prenom" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">Téléphone</label>
+                <InputText class="form-control" @bind-Value="formulaire.Telephone" />
+            </div>
+            <div class="col-md-3">
+                <label class="form-label">E-mail (facultatif)</label>
+                <InputText class="form-control" @bind-Value="formulaire.Email" />
+            </div>
+            <div class="col-md-12">
+                <label class="form-label">Adresse postale</label>
+                <InputText class="form-control" @bind-Value="formulaire.AdressePostale" />
+            </div>
+        </div>
+        <ValidationSummary class="mt-3" />
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="button" class="btn btn-secondary" @onclick="FermerFormulaire">Annuler</button>
+        </div>
+    </EditForm>
+}
+
+@if (clients == null)
+{
+    <p><em>Chargement...</em></p>
+}
+else if (clients.Count == 0)
+{
+    <p>Aucun client.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>Nom</th>
+                <th>Prénom</th>
+                <th>Téléphone</th>
+                <th>E-mail</th>
+                <th>Adresse postale</th>
+                <th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var client in clients)
+            {
+                <tr>
+                    <td>@client.Nom</td>
+                    <td>@client.Prenom</td>
+                    <td>@client.Telephone</td>
+                    <td>@client.Email</td>
+                    <td>@client.AdressePostale</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline-primary" @onclick="() => OuvrirModification(client)">Modifier</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code
+{
+
+    private List<ClientModele>? clients;
+
+    private ClientModele? formulaire;
+
+    private string? message;
+    private bool messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            clients = await ClientApi.ListerAsync();
+        }
+        catch (HttpRequestException)
+        {
+            clients = [];
+            AfficherMessage("Impossible de joindre l'API des clients (Gateway ou CustomersService arrêté).", true);
+        }
+    }
+
+    private void OuvrirAjout()
+    {
+        formulaire = new ClientModele();
+        message = null;
+    }
+
+    private void OuvrirModification(ClientModele client)
+    {
+        formulaire = new ClientModele
+        {
+            Id = client.Id, Nom = client.Nom, Prenom = client.Prenom, Telephone = client.Telephone,
+            Email = client.Email, AdressePostale = client.AdressePostale
+        };
+        message = null;
+    }
+
+    private void FermerFormulaire()
+    {
+        formulaire = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var estAjout = formulaire!.Id == 0;
+        var succes = estAjout
+            ? await ClientApi.AjouterAsync(formulaire)
+            : await ClientApi.MettreAJourAsync(formulaire);
+
+        if (!succes)
+        {
+            AfficherMessage("L'enregistrement a échoué.", true);
+            return;
+        }
+
+        AfficherMessage(estAjout ? "Client ajouté." : "Client modifié.", false);
+        formulaire = null;
+        await ChargerAsync();
+    }
+
+    private void AfficherMessage(string texte, bool estErreur)
+    {
+        message = texte;
+        messageErreur = estErreur;
+    }
+}
