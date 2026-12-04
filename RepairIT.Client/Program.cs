@@ -13,5 +13,6 @@ var adresseGateway = new Uri(builder.Configuration["GatewayUrl"] ?? "http://loca
 builder.Services.AddHttpClient<IOrdinateurApiService, OrdinateurApiService>(client => client.BaseAddress = adresseGateway);
 builder.Services.AddHttpClient<IUtilisateurApiService, UtilisateurApiService>(client => client.BaseAddress = adresseGateway);
 builder.Services.AddHttpClient<IClientApiService, ClientApiService>(client => client.BaseAddress = adresseGateway);
+builder.Services.AddHttpClient<IReparationApiService, ReparationApiService>(client => client.BaseAddress = adresseGateway);
 
 await builder.Build().RunAsync();
