@@ -9,7 +9,7 @@ builder.Services.AddControllers();
 builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<UsersContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("UsersDb")));
+    options.UseNpgsql(builder.Configuration.GetConnectionString("UsersDb")));
 
 
 builder.Services.AddScoped<IUtilisateurService, UtilisateurService>();

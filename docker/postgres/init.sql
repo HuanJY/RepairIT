@@ -1,0 +1,4 @@
+CREATE DATABASE catalog_db;
+CREATE DATABASE users_db;
+CREATE DATABASE customers_db;
+CREATE DATABASE repair_db;

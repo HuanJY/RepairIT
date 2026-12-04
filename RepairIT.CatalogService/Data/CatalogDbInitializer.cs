@@ -8,11 +8,14 @@ public static class CatalogDbInitializer
 {
     public static void Initialiser(CatalogContext context, ILogger logger)
     {
-        context.Database.Migrate();
-        logger.LogInformation("Application des migrations de la base de données du catalogue");
+        if (context.Database.IsRelational())
+            context.Database.Migrate();
+        else
+            context.Database.EnsureCreated();
+
+        logger.LogInformation("Base de données du catalogue prête");
         if (context.Ordinateurs.Any())
             return;
-
         context.Ordinateurs.AddRange(CreerJeuDeDonnees());
         context.SaveChanges();
         logger.LogInformation("Catalogue initialisé avec le jeu de données de départ");

@@ -5,6 +5,14 @@ REM  Chaque projet s'ouvre dans sa propre fenetre de commande.
 REM ============================================================
 cd /d "%~dp0"
 
+echo Demarrage de PostgreSQL (Docker)...
+docker compose up -d --wait
+if errorlevel 1 (
+    echo Impossible de demarrer PostgreSQL : verifiez que Docker Desktop est lance.
+    pause
+    exit /b 1
+)
+
 echo Compilation de la solution...
 dotnet build RepairIT.sln
 if errorlevel 1 (
