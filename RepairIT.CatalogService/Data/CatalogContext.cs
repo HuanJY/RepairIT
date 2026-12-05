@@ -14,9 +14,8 @@ public class CatalogContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-    
         modelBuilder.Entity<Ordinateur>()
             .Property(o => o.Prix)
-            .HasConversion<double>();
+            .HasPrecision(10, 2);
     }
 }

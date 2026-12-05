@@ -7,8 +7,9 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddSwaggerGen();
 
-builder.Services.AddDbContext<CustomersContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("CustomersDb")));
+var chaineConnexion = builder.Configuration.GetConnectionString("CustomersDb")
+    ?? throw new InvalidOperationException("La chaîne de connexion 'CustomersDb' est absente de la configuration.");
+builder.Services.AddDbContext<CustomersContext>(options => options.UseSqlite(chaineConnexion));
 
 builder.Services.AddScoped<IClientService, ClientService>();
 
