@@ -15,6 +15,6 @@ public class RepairContext : DbContext
     {
         modelBuilder.Entity<Reparation>()
             .Property(r => r.Montant)
-            .HasConversion<double>();
+            .HasPrecision(10, 2);
     }
 }

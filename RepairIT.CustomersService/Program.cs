@@ -9,11 +9,22 @@ builder.Services.AddSwaggerGen();
 
 var chaineConnexion = builder.Configuration.GetConnectionString("CustomersDb")
     ?? throw new InvalidOperationException("La chaîne de connexion 'CustomersDb' est absente de la configuration.");
-builder.Services.AddDbContext<CustomersContext>(options => options.UseSqlite(chaineConnexion));
+var optionsBase = builder.Configuration.GetSection(BaseDeDonneesOptions.Section).Get<BaseDeDonneesOptions>()
+    ?? new BaseDeDonneesOptions();
+
+builder.Services.AddDbContext<CustomersContext>(options =>
+    options.UseNpgsql(chaineConnexion, npgsql => npgsql.EnableRetryOnFailure(optionsBase.NombreMaxTentatives)));
 
 builder.Services.AddScoped<IClientService, ClientService>();
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var context = scope.ServiceProvider.GetRequiredService<CustomersContext>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+    CustomersDbInitializer.Initialiser(context, logger);
+}
 
 app.UseSwagger();
 app.UseSwaggerUI();
