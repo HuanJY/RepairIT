@@ -1,0 +1,21 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: repairit-postgres
+    environment:
+      POSTGRES_USER: repairit
+      POSTGRES_PASSWORD: repairit
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - repairit-pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U repairit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  repairit-pgdata:
