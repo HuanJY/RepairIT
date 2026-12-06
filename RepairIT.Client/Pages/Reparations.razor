@@ -127,7 +127,8 @@ else
                                     }
                                 </select>
                                 <button class="btn btn-sm btn-outline-primary" @onclick="() => ChangerStatutAsync(reparation.Id, statutsChoisis[reparation.Id])">Appliquer</button>
-                                <input type="number" min="0" step="0.01" class="form-control form-control-sm" style="width: 7rem" placeholder="Montant" @bind="montantsSaisis[reparation.Id]" />
+                                <input type="number" min="0" step="0.01" class="form-control form-control-sm" style="width: 7rem" placeholder="Montant"
+                                    @bind="montantsSaisis[reparation.Id]" @bind:event="oninput" />
                                 <button class="btn btn-sm btn-success" @onclick="() => CloturerAsync(reparation.Id)">Clôturer</button>
                             </div>
                         }
