@@ -19,6 +19,7 @@ public class ReparationService : IReparationService
 
     public async Task<List<Reparation>> ListerAsync()
     {
+        _logger.LogDebug("Liste des réparations demandée");
         return await _context.Reparations
             .OrderByDescending(r => r.DateDepot)
             .ToListAsync();
@@ -26,6 +27,7 @@ public class ReparationService : IReparationService
 
     public async Task<Reparation?> ObtenirParIdAsync(int id)
     {
+        _logger.LogDebug("Recherche de la réparation {Id}", id);
         return await _context.Reparations.FirstOrDefaultAsync(r => r.Id == id);
     }
 

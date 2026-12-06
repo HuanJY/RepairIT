@@ -23,7 +23,7 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<CustomersContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    CustomersDbInitializer.Initialiser(context, logger);
+    CustomersDbInitializer.Initialiser(context, logger, optionsBase.ChargerJeuDeDonnees);
 }
 
 app.UseSwagger();

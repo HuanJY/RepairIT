@@ -18,6 +18,7 @@ public class ClientService : IClientService
 
     public async Task<List<Client>> ListerAsync()
     {
+        _logger.LogDebug("Liste des clients demandée");
         return await _context.Clients
             .OrderBy(c => c.Nom)
             .ThenBy(c => c.Prenom)
@@ -26,6 +27,7 @@ public class ClientService : IClientService
 
     public async Task<Client?> ObtenirParIdAsync(int id)
     {
+        _logger.LogDebug("Recherche du client {Id}", id);
         return await _context.Clients.FirstOrDefaultAsync(c => c.Id == id);
     }
 
