@@ -20,6 +20,8 @@ builder.Services.AddScoped<IReparationService, ReparationService>();
 builder.Services.AddControllers();
 builder.Services.AddSwaggerGen();
 
+var app = builder.Build();
+
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<RepairContext>();
