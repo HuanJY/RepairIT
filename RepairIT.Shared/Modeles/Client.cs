@@ -15,7 +15,8 @@ public class Client
     public string Prenom { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Le téléphone est obligatoire.")]
-    [Phone(ErrorMessage = "Le téléphone n'est pas valide.")]
+    [RegularExpression(@"^(?:\+33\s?|0)[1-9](?:[\s.-]?\d{2}){4}$",
+        ErrorMessage = "Le téléphone doit être un numéro français (ex. 06 12 34 56 78).")]
     [StringLength(20)]
     public string Telephone { get; set; } = string.Empty;
 
