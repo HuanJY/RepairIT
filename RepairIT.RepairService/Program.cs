@@ -17,7 +17,8 @@ builder.Services.AddDbContext<RepairContext>(options =>
 
 builder.Services.AddScoped<IReparationService, ReparationService>();
 
-var app = builder.Build();
+builder.Services.AddControllers();
+builder.Services.AddSwaggerGen();
 
 using (var scope = app.Services.CreateScope())
 {
