@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using RepairIT.CatalogService.Data;
@@ -139,26 +138,24 @@ public class OrdinateurServiceTests
     }
 
     [Fact]
-    public async Task Initialiser_BaseSqlite_ReappliquerPreserveLesDonnees()
+    public async Task Initialiser_BaseVide_AjouteLeJeuDeDonnees()
     {
-        using var connexion = new SqliteConnection("Data Source=:memory:");
-        await connexion.OpenAsync();
-        var options = new DbContextOptionsBuilder<CatalogContext>()
-            .UseSqlite(connexion)
-            .Options;
-        using var context = new CatalogContext(options);
+        CatalogDbInitializer.Initialiser(_context, NullLogger.Instance);
 
-        CatalogDbInitializer.Initialiser(context, NullLogger.Instance);
-        Assert.Equal(6, await context.Ordinateurs.CountAsync());
+        Assert.Equal(6, await _context.Ordinateurs.CountAsync());
+    }
 
-        var ordinateur = await context.Ordinateurs.FirstAsync();
+    [Fact]
+    public async Task Initialiser_AppelsSuccessifs_NeDupliquePasNiEcraseLesDonnees()
+    {
+        CatalogDbInitializer.Initialiser(_context, NullLogger.Instance);
+        var ordinateur = await _context.Ordinateurs.FirstAsync();
         ordinateur.Stock = 42;
-        await context.SaveChangesAsync();
+        await _context.SaveChangesAsync();
 
-        CatalogDbInitializer.Initialiser(context, NullLogger.Instance);
+        CatalogDbInitializer.Initialiser(_context, NullLogger.Instance);
 
-        context.ChangeTracker.Clear();
-        Assert.Equal(6, await context.Ordinateurs.CountAsync());
-        Assert.Equal(42, (await context.Ordinateurs.FindAsync(ordinateur.Id))!.Stock);
+        Assert.Equal(6, await _context.Ordinateurs.CountAsync());
+        Assert.Equal(42, (await _context.Ordinateurs.FindAsync(ordinateur.Id))!.Stock);
     }
 }

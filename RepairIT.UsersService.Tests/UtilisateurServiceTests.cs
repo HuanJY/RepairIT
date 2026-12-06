@@ -1,4 +1,3 @@
-using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using RepairIT.Shared.Dtos;
@@ -12,6 +11,7 @@ namespace RepairIT.UsersService.Tests;
 // Tests unitaires du service des utilisateurs 
 public class UtilisateurServiceTests
 {
+    private readonly UsersContext _context;
     private readonly UtilisateurService _service;
 
     public UtilisateurServiceTests()
@@ -20,7 +20,8 @@ public class UtilisateurServiceTests
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
 
-        _service = new UtilisateurService(new UsersContext(options), NullLogger<UtilisateurService>.Instance);
+        _context = new UsersContext(options);
+        _service = new UtilisateurService(_context, NullLogger<UtilisateurService>.Instance);
     }
 
     private static UtilisateurCreationDto CreerDto(string nom = "Martin", string email = "alice.martin@repairit.fr")
@@ -97,26 +98,24 @@ public class UtilisateurServiceTests
     }
 
     [Fact]
-    public async Task Initialiser_BaseSqlite_ReappliquerPreserveLesDonnees()
+    public async Task Initialiser_BaseVide_AjouteLeJeuDeDonnees()
     {
-        using var connexion = new SqliteConnection("Data Source=:memory:");
-        await connexion.OpenAsync();
-        var options = new DbContextOptionsBuilder<UsersContext>()
-            .UseSqlite(connexion)
-            .Options;
-        using var context = new UsersContext(options);
+        UsersDbInitializer.Initialiser(_context, NullLogger.Instance);
 
-        UsersDbInitializer.Initialiser(context, NullLogger.Instance);
-        Assert.Equal(3, await context.Utilisateurs.CountAsync());
+        Assert.Equal(3, await _context.Utilisateurs.CountAsync());
+    }
 
-        var utilisateur = await context.Utilisateurs.FirstAsync();
+    [Fact]
+    public async Task Initialiser_AppelsSuccessifs_NeDupliquePasNiEcraseLesDonnees()
+    {
+        UsersDbInitializer.Initialiser(_context, NullLogger.Instance);
+        var utilisateur = await _context.Utilisateurs.FirstAsync();
         utilisateur.Nom = "Modifie";
-        await context.SaveChangesAsync();
+        await _context.SaveChangesAsync();
 
-        UsersDbInitializer.Initialiser(context, NullLogger.Instance);
+        UsersDbInitializer.Initialiser(_context, NullLogger.Instance);
 
-        context.ChangeTracker.Clear();
-        Assert.Equal(3, await context.Utilisateurs.CountAsync());
-        Assert.Equal("Modifie", (await context.Utilisateurs.FindAsync(utilisateur.Id))!.Nom);
+        Assert.Equal(3, await _context.Utilisateurs.CountAsync());
+        Assert.Equal("Modifie", (await _context.Utilisateurs.FindAsync(utilisateur.Id))!.Nom);
     }
 }

@@ -8,11 +8,16 @@ namespace RepairIT.UsersService.Data;
 public static class UsersDbInitializer
 {
     // Applique les migrations puis ajoute user1 (administrateur), user2 et user3 (gestionnaires) si la table est vide
-    public static void Initialiser(UsersContext context, ILogger logger)
+    public static void Initialiser(UsersContext context, ILogger logger, bool chargerJeuDeDonnees = true)
     {
-        context.Database.Migrate();
+        if (context.Database.IsRelational())
+            context.Database.Migrate();
+        else
+            context.Database.EnsureCreated();
+        
+        logger.LogInformation("Base de données des utilisateurs prête");
 
-        if (context.Utilisateurs.Any())
+        if (!chargerJeuDeDonnees || context.Utilisateurs.Any())
             return;
 
         // Mêmes comptes que ceux demandés dans Keycloak (user1, user2, user3)

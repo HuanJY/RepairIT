@@ -1,0 +1,257 @@
+@page "/reparations"
+@inject IReparationApiService ReparationApi
+@inject IClientApiService ClientApi
+@inject IOrdinateurApiService OrdinateurApi
+@inject IUtilisateurApiService UtilisateurApi
+
+<PageTitle>Réparations</PageTitle>
+
+<h1>Réparations</h1>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @(messageErreur ? "alert-danger" : "alert-success")">@message</div>
+}
+
+@if (formulaire == null)
+{
+    <button class="btn btn-primary mb-3" @onclick="OuvrirEnregistrement">Enregistrer une réparation</button>
+}
+else
+{
+    <h3>Nouvelle réparation</h3>
+
+    <EditForm Model="formulaire" OnValidSubmit="EnregistrerAsync" class="mb-4">
+        <DataAnnotationsValidator />
+        <div class="row g-3">
+            <div class="col-md-4">
+                <label class="form-label">Client</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.ClientId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var client in clients)
+                    {
+                        <option value="@client.Id">@client.Nom @client.Prenom</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Ordinateur</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.OrdinateurId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var ordinateur in ordinateurs)
+                    {
+                        <option value="@ordinateur.Id">@ordinateur.Marque @ordinateur.Nom</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Enregistrée par</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.UtilisateurId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var utilisateur in utilisateurs)
+                    {
+                        <option value="@utilisateur.Id">@utilisateur.Prenom @utilisateur.Nom</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label">Type de réparation</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.Type">
+                    @foreach (var type in Enum.GetValues<TypeReparation>())
+                    {
+                        <option value="@type">@type.Libelle()</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-8">
+                <label class="form-label">Description (facultatif)</label>
+                <InputText class="form-control" @bind-Value="formulaire.Description" />
+            </div>
+        </div>
+        <ValidationSummary class="mt-3" />
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="button" class="btn btn-secondary" @onclick="() => formulaire = null">Annuler</button>
+        </div>
+    </EditForm>
+}
+
+@if (reparations == null)
+{
+    <p><em>Chargement...</em></p>
+}
+else if (reparations.Count == 0)
+{
+    <p>Aucune réparation.</p>
+}
+else
+{
+    <table class="table table-striped align-middle">
+        <thead>
+            <tr>
+                <th>N°</th>
+                <th>Dépôt</th>
+                <th>Client</th>
+                <th>Ordinateur</th>
+                <th>Type</th>
+                <th>Statut</th>
+                <th>Clôture</th>
+                <th>Montant</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var reparation in reparations)
+            {
+                <tr>
+                    <td>@reparation.Id</td>
+                    <td>@reparation.DateDepot.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@NomClient(reparation.ClientId)</td>
+                    <td>@NomOrdinateur(reparation.OrdinateurId)</td>
+                    <td>@reparation.Type.Libelle()</td>
+                    <td>@reparation.Statut.Libelle()</td>
+                    <td>@reparation.DateCloture?.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                    <td>@(reparation.DateCloture == null ? "" : reparation.Montant.ToString("N2") + " €")</td>
+                    <td>
+                        @if (reparation.Statut == StatutReparation.Termine)
+                        {
+                            <button class="btn btn-sm btn-outline-success" @onclick="() => ChangerStatutAsync(reparation.Id, StatutReparation.Livre)">Livrer</button>
+                        }
+                        else if (reparation.Statut is not (StatutReparation.Livre or StatutReparation.Annule))
+                        {
+                            <div class="d-flex flex-wrap gap-3 align-items-end">
+                                <div>
+                                    <label class="form-label small text-muted mb-1">Statut</label>
+                                    <div class="input-group input-group-sm flex-nowrap">
+                                        <select class="form-select" @bind="statutsChoisis[reparation.Id]">
+                                            @foreach (var statut in StatutsModifiables)
+                                            {
+                                                <option value="@statut">@statut.Libelle()</option>
+                                            }
+                                        </select>
+                                        <button class="btn btn-outline-primary" @onclick="() => ChangerStatutAsync(reparation.Id, statutsChoisis[reparation.Id])">Changer le statut</button>
+                                    </div>
+                                </div>
+
+                                <div class="vr"></div>
+
+                                <div>
+                                    <label class="form-label small text-muted mb-1">Montant final</label>
+                                    <div class="input-group input-group-sm flex-nowrap">
+                                        <input type="number" min="0" step="0.01" class="form-control" style="width: 6rem"
+                                            @bind="montantsSaisis[reparation.Id]" @bind:event="oninput" />
+                                        <span class="input-group-text">€</span>
+                                        <button class="btn btn-success" @onclick="() => CloturerAsync(reparation.Id)">Clôturer</button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code
+{
+    private static readonly StatutReparation[] StatutsModifiables =
+        [StatutReparation.EnAttente, StatutReparation.Diagnostic, StatutReparation.EnCours, StatutReparation.Annule];
+
+    private List<Reparation>? reparations;
+
+    private List<ClientModele> clients = [];
+    private List<Ordinateur> ordinateurs = [];
+    private List<Utilisateur> utilisateurs = [];
+
+    private ReparationCreationDto? formulaire;
+
+    private Dictionary<int, StatutReparation> statutsChoisis = [];
+    private Dictionary<int, decimal> montantsSaisis = [];
+
+    private string? message;
+    private bool messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            clients = await ClientApi.ListerAsync();
+            ordinateurs = await OrdinateurApi.ListerAsync();
+            utilisateurs = await UtilisateurApi.ListerAsync();
+        }
+        catch (HttpRequestException)
+        {
+            AfficherMessage("Impossible de charger les clients, ordinateurs ou utilisateurs (Gateway ou microservice arrêté).", true);
+        }
+
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        try
+        {
+            reparations = await ReparationApi.ListerAsync();
+        }
+        catch (HttpRequestException)
+        {
+            reparations = [];
+            AfficherMessage("Impossible de joindre l'API des réparations (Gateway ou RepairService arrêté).", true);
+        }
+
+        statutsChoisis = reparations.ToDictionary(r => r.Id, r => r.Statut);
+        montantsSaisis = reparations.ToDictionary(r => r.Id, r => r.Montant);
+    }
+
+    private void OuvrirEnregistrement()
+    {
+        formulaire = new ReparationCreationDto();
+        message = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        if (!await ReparationApi.EnregistrerAsync(formulaire!))
+        {
+            AfficherMessage("L'enregistrement a échoué.", true);
+            return;
+        }
+
+        AfficherMessage("Réparation enregistrée.", false);
+        formulaire = null;
+        await ChargerAsync();
+    }
+
+    private async Task ChangerStatutAsync(int id, StatutReparation statut)
+    {
+        var erreur = await ReparationApi.ChangerStatutAsync(id, statut);
+        AfficherMessage(erreur ?? $"Réparation n°{id} : {statut.Libelle()}.", erreur != null);
+        await ChargerAsync();
+    }
+
+    private async Task CloturerAsync(int id)
+    {
+        var erreur = await ReparationApi.CloturerAsync(id, montantsSaisis[id]);
+        AfficherMessage(erreur ?? $"Réparation n°{id} clôturée.", erreur != null);
+        await ChargerAsync();
+    }
+
+    private string NomClient(int id)
+    {
+        var client = clients.FirstOrDefault(c => c.Id == id);
+        return client == null ? $"Client n°{id} (inconnu)" : $"{client.Nom} {client.Prenom}";
+    }
+
+    private string NomOrdinateur(int id)
+    {
+        var ordinateur = ordinateurs.FirstOrDefault(o => o.Id == id);
+        return ordinateur == null ? $"Ordinateur n°{id} (inconnu)" : $"{ordinateur.Marque} {ordinateur.Nom}";
+    }
+
+    private void AfficherMessage(string texte, bool estErreur)
+    {
+        message = texte;
+        messageErreur = estErreur;
+    }
+}

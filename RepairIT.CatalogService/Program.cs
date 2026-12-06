@@ -7,9 +7,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddSwaggerGen();
 
+var chaineConnexion = builder.Configuration.GetConnectionString("CatalogDb")
+    ?? throw new InvalidOperationException("La chaîne de connexion 'CatalogDb' est absente de la configuration.");
+var optionsBase = builder.Configuration.GetSection(BaseDeDonneesOptions.Section).Get<BaseDeDonneesOptions>()
+    ?? new BaseDeDonneesOptions();
 
 builder.Services.AddDbContext<CatalogContext>(options =>
-    options.UseSqlite(builder.Configuration.GetConnectionString("CatalogDb")));
+    options.UseNpgsql(chaineConnexion, npgsql => npgsql.EnableRetryOnFailure(optionsBase.NombreMaxTentatives)));
 
 builder.Services.AddScoped<IOrdinateurService,OrdinateurService>();
 
