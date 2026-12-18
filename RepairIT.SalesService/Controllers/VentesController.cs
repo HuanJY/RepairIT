@@ -103,4 +103,10 @@ public class VentesController : ControllerBase
         var contenu = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
         return File(contenu, "text/csv", nomFichier);
     }
+
+    [HttpGet("tableau-de-bord")]
+    public async Task<IActionResult> TableauDeBord(DateTime? debut, DateTime? fin)
+    {
+        return Ok(await _service.ObtenirTableauDeBordAsync(debut, fin));
+    }
 }

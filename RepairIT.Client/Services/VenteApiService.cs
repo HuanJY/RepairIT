@@ -68,4 +68,10 @@ public class VenteApiService : IVenteApiService
 
         return parametres.Count == 0 ? string.Empty : "?" + string.Join("&", parametres);
     }
+
+    public async Task<TableauDeBordDto> ObtenirTableauDeBordAsync(DateTime? debut, DateTime? fin)
+    {
+        return await _httpClient.GetFromJsonAsync<TableauDeBordDto>($"{Route}/tableau-de-bord{Periode(debut, fin)}")
+            ?? new TableauDeBordDto();
+    }
 }

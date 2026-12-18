@@ -27,4 +27,6 @@ public interface IVenteService
  
     Task<string> ExporterChiffreAffairesCsvAsync(DateTime? debut, DateTime? fin);
     Task<string> ExporterTopProduitsCsvAsync(int nombre, DateTime? debut, DateTime? fin);
+
+    Task<TableauDeBordDto> ObtenirTableauDeBordAsync(DateTime? debut, DateTime? fin);
 }

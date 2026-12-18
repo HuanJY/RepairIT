@@ -16,4 +16,5 @@ public interface IVenteApiService
 
     string UrlExportChiffreAffaires(DateTime? debut, DateTime? fin);
     string UrlExportTopProduits(int nombre, DateTime? debut, DateTime? fin);
+    Task<TableauDeBordDto> ObtenirTableauDeBordAsync(DateTime? debut, DateTime? fin);
 }
