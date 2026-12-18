@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using RepairIT.SalesService.Data;
 using RepairIT.Shared.Dtos;
 using RepairIT.Shared.Modeles;
+using Microsoft.Extensions.Options;
 
 namespace RepairIT.SalesService.Services;
 
@@ -13,12 +14,14 @@ public class VenteService : IVenteService
     private readonly SalesContext _context;
     private readonly ICatalogueClient _catalogue;
     private readonly ILogger<VenteService> _logger;
+    private readonly TableauDeBordOptions _tableauDeBordOptions;
 
-    public VenteService(SalesContext context, ICatalogueClient catalogue, ILogger<VenteService> logger)
+    public VenteService(SalesContext context, ICatalogueClient catalogue, ILogger<VenteService> logger, IOptions<TableauDeBordOptions> tableauDeBordOptions)
     {
         _context = context;
         _catalogue = catalogue;
         _logger = logger;
+        _tableauDeBordOptions = tableauDeBordOptions.Value;
     }
 
     public async Task<List<Vente>> ListerAsync(DateTime? debut, DateTime? fin)
@@ -203,4 +206,29 @@ public class VenteService : IVenteService
     {
         return montant.ToString("0.00", CultureInfo.GetCultureInfo("fr-FR"));
     }
+
+    public async Task<TableauDeBordDto> ObtenirTableauDeBordAsync(DateTime? debut, DateTime? fin)
+{
+    // Requêtes enchaînées : un DbContext ne supporte pas les requêtes en parallèle (pas de Task.WhenAll)
+    var statistiques = await CalculerStatistiquesAsync(debut, fin);
+    var chiffreAffaires = await CalculerChiffreAffairesAsync(debut, fin);
+    var topProduits = await ObtenirTopProduitsAsync(_tableauDeBordOptions.TailleTopProduits, debut, fin);
+    var dernieresVentes = await Filtrer(debut, fin)
+        .OrderByDescending(v => v.DateVente)
+        .Take(_tableauDeBordOptions.NombreDernieresVentes)
+        .ToListAsync();
+
+    _logger.LogInformation("Tableau de bord calculé : {NombreVentes} vente(s), {ChiffreAffaires} €",
+        statistiques.NombreVentes, statistiques.ChiffreAffaires);
+
+    return new TableauDeBordDto
+    {
+        Debut = debut,
+        Fin = fin,
+        Statistiques = statistiques,
+        ChiffreAffairesParMois = chiffreAffaires.ParMois,
+        TopProduits = topProduits,
+        DernieresVentes = dernieresVentes
+    };
+}
 }

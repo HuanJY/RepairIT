@@ -23,13 +23,15 @@ builder.Services.AddHttpClient<ICatalogueClient, CatalogueClient>(client => clie
  
 builder.Services.AddScoped<IVenteService, VenteService>();
 
+builder.Services.Configure<TableauDeBordOptions>(builder.Configuration.GetSection(TableauDeBordOptions.Section));
+
 var app = builder.Build();
  
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<SalesContext>();
     var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-    SalesDbInitializer.Initialiser(context, logger);
+    SalesDbInitializer.Initialiser(context, logger, optionsBase.ChargerJeuDeDonnees);
 }
 
 app.UseSwagger();

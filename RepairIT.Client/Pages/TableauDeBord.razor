@@ -1,0 +1,188 @@
+@page "/tableau-de-bord"
+@inject IVenteApiService VenteApi
+
+<PageTitle>Tableau de bord</PageTitle>
+
+<h1>Tableau de bord des ventes</h1>
+
+<div class="d-flex flex-wrap gap-2 align-items-end mb-4">
+    <div>
+        <label class="form-label">Du</label>
+        <input type="date" class="form-control" @bind="debut" />
+    </div>
+    <div>
+        <label class="form-label">Au</label>
+        <input type="date" class="form-control" @bind="fin" />
+    </div>
+    <button class="btn btn-primary" @onclick="ChargerAsync">Actualiser</button>
+    <button class="btn btn-outline-secondary" @onclick="ReinitialiserAsync">Toute la période</button>
+    <a class="btn btn-outline-secondary" href="@VenteApi.UrlExportChiffreAffaires(debut, fin)" download>Export CA (CSV)</a>
+    <a class="btn btn-outline-secondary" href="@VenteApi.UrlExportTopProduits(TailleTop, debut, fin)" download>Export top produits (CSV)</a>
+</div>
+
+@if (erreur != null)
+{
+    <div class="alert alert-danger">@erreur</div>
+}
+else if (tableau == null)
+{
+    <p><em>Chargement...</em></p>
+}
+else if (tableau.Statistiques.NombreVentes == 0)
+{
+    <p>Aucune vente sur cette période.</p>
+}
+else
+{
+    var stats = tableau.Statistiques;
+
+    <div class="row g-3 mb-4">
+        <div class="col-6 col-lg-3">
+            <div class="card text-bg-primary h-100">
+                <div class="card-body">
+                    <div class="small">Chiffre d'affaires</div>
+                    <div class="fs-3 fw-bold">@stats.ChiffreAffaires.ToString("N2") €</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Ventes</div>
+                    <div class="fs-3 fw-bold">@stats.NombreVentes</div>
+                    <div class="small text-muted">@stats.QuantiteVendue ordinateur(s) vendu(s)</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Panier moyen</div>
+                    <div class="fs-3 fw-bold">@stats.PanierMoyen.ToString("N2") €</div>
+                </div>
+            </div>
+        </div>
+        <div class="col-6 col-lg-3">
+            <div class="card h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Clients acheteurs</div>
+                    <div class="fs-3 fw-bold">@stats.NombreClients</div>
+                    <div class="small text-muted">Dernière vente : @stats.DerniereVente?.ToLocalTime().ToString("dd/MM/yyyy")</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-lg-7">
+            <div class="card h-100">
+                <div class="card-header fw-bold">Chiffre d'affaires par mois</div>
+                <div class="card-body">
+                    @foreach (var mois in tableau.ChiffreAffairesParMois)
+                    {
+                        <div class="d-flex align-items-center mb-2">
+                            <div style="width: 5rem">@mois.Mois.ToString("00")/@mois.Annee</div>
+                            <div class="progress flex-grow-1 mx-2" style="height: 1.4rem">
+                                <div class="progress-bar" style="width: @PourcentageDuMax(mois.Total)%"></div>
+                            </div>
+                            <div class="text-end" style="width: 8rem">@mois.Total.ToString("N2") €</div>
+                        </div>
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-5">
+            <div class="card h-100">
+                <div class="card-header fw-bold">Top @TailleTop produits</div>
+                <ul class="list-group list-group-flush">
+                    @for (var i = 0; i < tableau.TopProduits.Count; i++)
+                    {
+                        var produit = tableau.TopProduits[i];
+                        <li class="list-group-item d-flex justify-content-between align-items-center">
+                            <span><span class="badge text-bg-secondary me-2">@(i + 1)</span>@produit.NomOrdinateur</span>
+                            <span class="text-end">
+                                <strong>@produit.QuantiteVendue</strong> vendu(s)<br />
+                                <small class="text-muted">@produit.Montant.ToString("N2") €</small>
+                            </span>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-header d-flex justify-content-between">
+            <span class="fw-bold">Dernières ventes</span>
+            <a href="ventes">Voir tout l'historique</a>
+        </div>
+        <table class="table table-hover mb-0">
+            <thead>
+                <tr>
+                    <th>N°</th>
+                    <th>Date</th>
+                    <th>Ordinateur</th>
+                    <th class="text-end">Quantité</th>
+                    <th class="text-end">Montant</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var vente in tableau.DernieresVentes)
+                {
+                    <tr>
+                        <td>@vente.Id</td>
+                        <td>@vente.DateVente.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                        <td>@vente.NomOrdinateur</td>
+                        <td class="text-end">@vente.Quantite</td>
+                        <td class="text-end">@vente.Montant.ToString("N2") €</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code
+{
+    // Doit correspondre à TableauDeBord:TailleTopProduits du SalesService
+    private const int TailleTop = 5;
+
+    private TableauDeBordDto? tableau;
+    private DateTime? debut;
+    private DateTime? fin;
+    private string? erreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerAsync();
+    }
+
+    private async Task ChargerAsync()
+    {
+        erreur = null;
+        try
+        {
+            tableau = await VenteApi.ObtenirTableauDeBordAsync(debut, fin);
+        }
+        catch (HttpRequestException)
+        {
+            erreur = "Impossible de joindre l'API des ventes (Gateway ou SalesService arrêté).";
+        }
+    }
+
+    private async Task ReinitialiserAsync()
+    {
+        debut = null;
+        fin = null;
+        await ChargerAsync();
+    }
+
+    // Largeur de la barre relative au meilleur mois ; format invariant pour avoir un point décimal en CSS
+    private string PourcentageDuMax(decimal total)
+    {
+        var max = tableau!.ChiffreAffairesParMois.Max(m => m.Total);
+        var pourcentage = max == 0 ? 0 : total / max * 100;
+        return pourcentage.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture);
+    }
+}

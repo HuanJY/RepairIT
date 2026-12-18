@@ -25,14 +25,15 @@ RepairIT.sln
 ├── RepairIT.CatalogService           API du catalogue d'ordinateurs (port 5101)
 ├── RepairIT.UsersService             API des utilisateurs (port 5102)
 ├── RepairIT.RepairService            API des réparations (port 5103)
-├── RepairIT.SalesService             API des ventes – squelette (port 5104)
+├── RepairIT.SalesService             API des ventes et du tableau de bord (port 5104)
 ├── RepairIT.CustomersService         API des clients (port 5105)
 ├── RepairIT.AuthentificationService  API d'authentification (Keycloak) – squelette (port 5106)
 ├── RepairIT.Shared                   Modèles, énumérations et DTO partagés (classlib)
 ├── RepairIT.CatalogService.Tests     Tests unitaires du catalogue (xUnit, Moq)
 ├── RepairIT.UsersService.Tests       Tests unitaires des utilisateurs (xUnit, Moq)
 ├── RepairIT.CustomersService.Tests   Tests unitaires des clients (xUnit, Moq)
-└── RepairIT.RepairService.Tests      Tests unitaires des réparations (xUnit, Moq)
+├── RepairIT.RepairService.Tests      Tests unitaires des réparations (xUnit, Moq)
+└── RepairIT.SalesService.Tests       Tests unitaires des ventes (xUnit, Moq)
 ```
 
 Flux des appels :
@@ -45,6 +46,7 @@ Gateway YARP (5010)
       ├── /api/ordinateurs/**  → CatalogService   (5101) → PostgreSQL (catalog_db)
       ├── /api/utilisateurs/** → UsersService     (5102) → PostgreSQL (users_db)
       ├── /api/reparations/**  → RepairService    (5103) → PostgreSQL (repair_db)
+      ├── /api/ventes/**       → SalesService     (5104) → PostgreSQL (sales_db) + CatalogService (stock)
       └── /api/clients/**      → CustomersService (5105) → PostgreSQL (customers_db)
 ```
 
@@ -70,7 +72,7 @@ RepairIT.CatalogService
 
 ### Base de données
 
-PostgreSQL 17 tourne dans un conteneur Docker (`docker-compose.yml`, port 5432). Au premier démarrage, le script `docker/postgres/init.sql` crée une base par microservice : `catalog_db`, `users_db`, `customers_db` et `repair_db`.
+PostgreSQL 17 tourne dans un conteneur Docker (`docker-compose.yml`, port 5432). Au premier démarrage, le script `docker/postgres/init.sql` crée une base par microservice : `catalog_db`, `users_db`, `customers_db`, `repair_db` et `sales_db`.
 
 ```
 docker compose up -d --wait
@@ -97,7 +99,7 @@ Le script compile la solution, puis ouvre une fenêtre par projet. Le front est 
 | CustomersService | http://localhost:5105/swagger |
 | AuthentificationService | http://localhost:5106/swagger |
 
-Au premier lancement, chaque base est remplie avec un jeu de données de départ : 6 ordinateurs ; utilisateurs user1, user2 et user3 (les mêmes comptes que dans Keycloak) ; 4 clients ; 6 réparations (une par statut). Ce chargement peut être désactivé avec `BaseDeDonnees:ChargerJeuDeDonnees` dans `appsettings.json`.
+Au premier lancement, chaque base est remplie avec un jeu de données de départ : 6 ordinateurs ; utilisateurs user1, user2 et user3 (les mêmes comptes que dans Keycloak) ; 4 clients ; 6 réparations (une par statut) ; 8 ventes sur les 3 derniers mois. Ce chargement peut être désactivé avec `BaseDeDonnees:ChargerJeuDeDonnees` dans `appsettings.json`.
 
 ## Microservices et endpoints
 
@@ -141,14 +143,30 @@ Au premier lancement, chaque base est remplie avec un jeu de données de départ
 
 > **Archivage d'une réparation :** cette fonction (slide 19) n'est pas implémentée car dans le mail il est dit que ce n'est pas nécessaire.
 
-### Services squelettes
+### SalesService – `/api/ventes`
 
-`SalesService` et `AuthentificationService` exposent pour l'instant `GET /api/statut`, qui confirme que le service répond.
+Les routes de lecture acceptent `debut` et `fin` (`yyyy-MM-dd`, facultatifs, jour de fin inclus).
+
+| Verbe | Route | Réponses |
+|---|---|---|
+| GET | `/api/ventes` | 200 : historique, plus récentes en premier |
+| GET | `/api/ventes/{id}` | 200, 404 si introuvable |
+| POST | `/api/ventes` | 201 ; 400 si ordinateur inconnu ; 409 si stock insuffisant ; 503 si le catalogue ne répond pas |
+| GET | `/api/ventes/chiffre-affaires` (+ `/export`) | 200 : total et détail par mois (CSV pour l'export) |
+| GET | `/api/ventes/top-produits?nombre=5` (+ `/export`) | 200 : produits les plus vendus, `nombre` borné entre 1 et 50 |
+| GET | `/api/ventes/statistiques` | 200 : nombre de ventes, CA, panier moyen, nombre de clients |
+| GET | `/api/ventes/tableau-de-bord` | 200 : statistiques, CA par mois, top produits et dernières ventes en un seul appel |
+
+Une vente vérifie puis décrémente le stock dans le CatalogService, et copie le nom et le prix de l'ordinateur. La page front `/tableau-de-bord` affiche ces indicateurs ; tous les calculs sont faits par l'API.
+
+### Service squelette
+
+`AuthentificationService` expose pour l'instant `GET /api/statut`, qui confirme que le service répond.
 
 
 ## Modèle de données
 
-Chaque microservice possède **sa propre base** (principe des microservices) : `catalog_db`, `users_db`, `customers_db` et `repair_db`, hébergées sur le même serveur PostgreSQL.
+Chaque microservice possède **sa propre base** (principe des microservices) : `catalog_db`, `users_db`, `customers_db`, `repair_db` et `sales_db`, hébergées sur le même serveur PostgreSQL.
 
 ```mermaid
 erDiagram
@@ -197,6 +215,20 @@ erDiagram
     CLIENT ||..o{ REPARATION : "ClientId"
     ORDINATEUR ||..o{ REPARATION : "OrdinateurId"
     UTILISATEUR ||..o{ REPARATION : "UtilisateurId"
+    VENTE {
+        int Id PK
+        datetime DateVente
+        int OrdinateurId "Id dans catalog_db"
+        string NomOrdinateur "copié à la vente"
+        int Quantite
+        decimal PrixUnitaire "numeric(10,2), copié à la vente"
+        decimal Montant "numeric(10,2)"
+        int ClientId "Id dans customers_db"
+        int UtilisateurId "Id dans users_db"
+    }
+    CLIENT ||..o{ VENTE : "ClientId"
+    ORDINATEUR ||..o{ VENTE : "OrdinateurId"
+    UTILISATEUR ||..o{ VENTE : "UtilisateurId"
 ```
 
 - **Aucun mot de passe** n'est stocké : l'authentification sera déléguée à Keycloak.
@@ -248,6 +280,8 @@ stateDiagram-v2
 | Énumérations | Sérialisées en texte (`JsonStringEnumConverter`) | JSON lisible (`"Portable"` plutôt que `0`) dans Swagger et le front |
 | Résultat d'une opération | Énumération `ResultatOperation` (`Reussi`, `Introuvable`, `Refuse`) renvoyée par le service des réparations | Le service ne connaît pas HTTP ; le contrôleur traduit en 204, 404 ou 409 |
 | Export CSV | Séparateur `;`, valeurs contenant `;` ou `"` entourées de guillemets, UTF-8 avec BOM | S'ouvre directement dans Excel en français, accents compris |
+| Statistiques de ventes | LINQ `GroupBy` / `Sum` / `Take` asynchrone, traduit en SQL ; tailles du tableau de bord dans la section `TableauDeBord` (`IOptions`) | Seuls les résultats agrégés sortent de la base |
+| Appel au catalogue | `ICatalogueClient` via `AddHttpClient` (HttpClientFactory) | Le stock reste géré par le catalogue ; simulé avec Moq dans les tests |
 
 
 ## Tests unitaires
@@ -263,6 +297,7 @@ Outils : **xUnit**, **Moq**, **EF Core InMemory**.
 | UsersService.Tests | Création (e-mail unique), lecture, initialisation de la base |
 | CustomersService.Tests | Ajout et nettoyage des champs, modification, tri, export CSV (échappement), initialisation de la base |
 | RepairService.Tests | Enregistrement, clôture, transitions de statut autorisées et interdites, codes HTTP 204/404/409, initialisation de la base |
+| SalesService.Tests | Enregistrement d'une vente (stock, refus, catalogue injoignable), filtre par période, CA par mois, top produits, statistiques, tableau de bord, exports CSV, codes HTTP, initialisation de la base |
 
 ```
 dotnet test
