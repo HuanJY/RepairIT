@@ -14,5 +14,6 @@ builder.Services.AddHttpClient<IOrdinateurApiService, OrdinateurApiService>(clie
 builder.Services.AddHttpClient<IUtilisateurApiService, UtilisateurApiService>(client => client.BaseAddress = adresseGateway);
 builder.Services.AddHttpClient<IClientApiService, ClientApiService>(client => client.BaseAddress = adresseGateway);
 builder.Services.AddHttpClient<IReparationApiService, ReparationApiService>(client => client.BaseAddress = adresseGateway);
+builder.Services.AddHttpClient<IVenteApiService, VenteApiService>(client => client.BaseAddress = adresseGateway);
 
 await builder.Build().RunAsync();

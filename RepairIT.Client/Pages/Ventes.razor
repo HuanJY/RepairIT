@@ -1,0 +1,254 @@
+@page "/ventes"
+@inject IVenteApiService VenteApi
+@inject IClientApiService ClientApi
+@inject IOrdinateurApiService OrdinateurApi
+@inject IUtilisateurApiService UtilisateurApi
+
+<PageTitle>Ventes</PageTitle>
+
+<h1>Ventes</h1>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <div class="alert @(messageErreur ? "alert-danger" : "alert-success")">@message</div>
+}
+
+@if (formulaire == null)
+{
+    <button class="btn btn-primary mb-3" @onclick="OuvrirEnregistrement">Enregistrer une vente</button>
+}
+else
+{
+    <h3>Nouvelle vente</h3>
+
+    <EditForm Model="formulaire" OnValidSubmit="EnregistrerAsync" class="mb-4">
+        <DataAnnotationsValidator />
+        <div class="row g-3">
+            <div class="col-md-5">
+                <label class="form-label">Ordinateur</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.OrdinateurId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var ordinateur in ordinateurs)
+                    {
+                        <option value="@ordinateur.Id" disabled="@(ordinateur.Stock == 0)">
+                            @ordinateur.Marque @ordinateur.Nom – @ordinateur.Prix.ToString("N2") € (stock : @ordinateur.Stock)
+                        </option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-2">
+                <label class="form-label">Quantité</label>
+                <InputNumber class="form-control" @bind-Value="formulaire.Quantite" />
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Client</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.ClientId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var client in clients)
+                    {
+                        <option value="@client.Id">@client.Nom @client.Prenom</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-5">
+                <label class="form-label">Vendue par</label>
+                <InputSelect class="form-select" @bind-Value="formulaire.UtilisateurId">
+                    <option value="0">-- Choisir --</option>
+                    @foreach (var utilisateur in utilisateurs)
+                    {
+                        <option value="@utilisateur.Id">@utilisateur.Prenom @utilisateur.Nom</option>
+                    }
+                </InputSelect>
+            </div>
+            <div class="col-md-7 d-flex align-items-end">
+                <strong>Montant estimé : @MontantEstime().ToString("N2") €</strong>
+            </div>
+        </div>
+        <ValidationSummary class="mt-3" />
+        <div class="mt-3">
+            <button type="submit" class="btn btn-primary">Enregistrer</button>
+            <button type="button" class="btn btn-secondary" @onclick="() => formulaire = null">Annuler</button>
+        </div>
+    </EditForm>
+}
+
+<h3>Historique</h3>
+
+<div class="d-flex flex-wrap gap-2 align-items-end mb-3">
+    <div>
+        <label class="form-label">Du</label>
+        <input type="date" class="form-control" @bind="debut" />
+    </div>
+    <div>
+        <label class="form-label">Au</label>
+        <input type="date" class="form-control" @bind="fin" />
+    </div>
+    <button class="btn btn-outline-primary" @onclick="ChargerVentesAsync">Filtrer</button>
+    <button class="btn btn-outline-secondary" @onclick="ReinitialiserFiltreAsync">Toutes les ventes</button>
+    <a class="btn btn-outline-secondary" href="@VenteApi.UrlExportChiffreAffaires(debut, fin)" download>Exporter le chiffre d'affaires (CSV)</a>
+    <a class="btn btn-outline-secondary" href="@VenteApi.UrlExportTopProduits(TailleTop, debut, fin)" download>Exporter le top @TailleTop produits (CSV)</a>
+</div>
+
+@if (ventes == null)
+{
+    <p><em>Chargement...</em></p>
+}
+else if (ventes.Count == 0)
+{
+    <p>Aucune vente sur cette période.</p>
+}
+else
+{
+    <table class="table table-striped">
+        <thead>
+            <tr>
+                <th>N°</th>
+                <th>Date</th>
+                <th>Client</th>
+                <th>Ordinateur</th>
+                <th>Quantité</th>
+                <th>Prix unitaire</th>
+                <th>Montant</th>
+                <th>Vendue par</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var vente in ventes)
+            {
+                <tr>
+                    <td>@vente.Id</td>
+                    <td>@vente.DateVente.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                    <td>@NomClient(vente.ClientId)</td>
+                    <td>@vente.NomOrdinateur</td>
+                    <td>@vente.Quantite</td>
+                    <td>@vente.PrixUnitaire.ToString("N2") €</td>
+                    <td>@vente.Montant.ToString("N2") €</td>
+                    <td>@NomUtilisateur(vente.UtilisateurId)</td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr class="fw-bold">
+                <td colspan="4">Total (@ventes.Count vente(s))</td>
+                <td>@(ventes.Sum(v => v.Quantite))</td>
+                <td></td>
+                <td>@(ventes.Sum(v => v.Montant).ToString("N2")) €</td>
+                <td></td>
+            </tr>
+        </tfoot>
+    </table>
+}
+
+@code
+{
+     
+    private const int TailleTop = 5;
+
+     
+    private List<Vente>? ventes;
+
+     
+    private List<ClientModele> clients = [];
+    private List<Ordinateur> ordinateurs = [];
+    private List<Utilisateur> utilisateurs = [];
+
+     
+    private VenteCreationDto? formulaire;
+
+     
+    private DateTime? debut;
+    private DateTime? fin;
+
+    private string? message;
+    private bool messageErreur;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ChargerReferentielsAsync();
+        await ChargerVentesAsync();
+    }
+
+     
+    private async Task ChargerReferentielsAsync()
+    {
+        try
+        {
+            clients = await ClientApi.ListerAsync();
+            ordinateurs = await OrdinateurApi.ListerAsync();
+            utilisateurs = await UtilisateurApi.ListerAsync();
+        }
+        catch (HttpRequestException)
+        {
+            AfficherMessage("Impossible de charger les clients, ordinateurs ou utilisateurs (Gateway ou microservice arrêté).", true);
+        }
+    }
+
+    private async Task ChargerVentesAsync()
+    {
+        try
+        {
+            ventes = await VenteApi.ListerAsync(debut, fin);
+        }
+        catch (HttpRequestException)
+        {
+            ventes = [];
+            AfficherMessage("Impossible de joindre l'API des ventes (Gateway ou SalesService arrêté).", true);
+        }
+    }
+
+    private async Task ReinitialiserFiltreAsync()
+    {
+        debut = null;
+        fin = null;
+        await ChargerVentesAsync();
+    }
+
+    private void OuvrirEnregistrement()
+    {
+        formulaire = new VenteCreationDto();
+        message = null;
+    }
+
+    private async Task EnregistrerAsync()
+    {
+        var erreur = await VenteApi.EnregistrerAsync(formulaire!);
+        if (erreur != null)
+        {
+            AfficherMessage(erreur, true);
+            return;
+        }
+
+        AfficherMessage("Vente enregistrée.", false);
+        formulaire = null;
+
+        
+        await ChargerReferentielsAsync();
+        await ChargerVentesAsync();
+    }
+
+     
+    private decimal MontantEstime()
+    {
+        var ordinateur = ordinateurs.FirstOrDefault(o => o.Id == formulaire?.OrdinateurId);
+        return ordinateur == null ? 0 : ordinateur.Prix * formulaire!.Quantite;
+    }
+
+     
+    private string NomClient(int id)
+    {
+        var client = clients.FirstOrDefault(c => c.Id == id);
+        return client == null ? $"Client n°{id} (inconnu)" : $"{client.Nom} {client.Prenom}";
+    }
+
+    private string NomUtilisateur(int id)
+    {
+        var utilisateur = utilisateurs.FirstOrDefault(u => u.Id == id);
+        return utilisateur == null ? $"Utilisateur n°{id} (inconnu)" : $"{utilisateur.Prenom} {utilisateur.Nom}";
+    }
+
+    private void AfficherMessage(string texte, bool estErreur)
+    {
+        message = texte;
+        messageErreur = estErreur;
+    }
+}
